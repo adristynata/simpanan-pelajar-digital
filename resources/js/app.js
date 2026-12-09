@@ -1,6 +1,11 @@
 import Alpine from 'alpinejs';
 import { createApp } from 'vue';
 
+// Dark mode khusus super admin: dipulihkan dari localStorage saat halaman dimuat.
+if (localStorage.getItem('simpel-theme') === 'dark' && document.body.dataset.role === 'super_admin') {
+    document.documentElement.classList.add('dark');
+}
+
 window.Alpine = Alpine;
 Alpine.start();
 

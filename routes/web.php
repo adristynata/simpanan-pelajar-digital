@@ -6,16 +6,16 @@ use App\Http\Controllers\SuperAdmin\AdminTenantController;
 use App\Http\Controllers\SuperAdmin\AuditLogController;
 use App\Http\Controllers\SuperAdmin\DashboardController as SuperAdminDashboardController;
 use App\Http\Controllers\SuperAdmin\TenantController;
+use App\Http\Controllers\SuperAdmin\ThemeController;
 use App\Http\Controllers\Tenant\DashboardController as TenantDashboardController;
 use App\Http\Controllers\Tenant\ReportController;
 use App\Http\Controllers\Tenant\StudentController;
+use App\Http\Controllers\Tenant\TenantThemeController;
 use App\Http\Controllers\Tenant\TransactionController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::redirect('/', '/login');
 
 Route::get('/dashboard', function (Request $request) {
     $user = $request->user();
@@ -54,6 +54,12 @@ Route::middleware(['auth', 'tenant.active', 'tenant.scope', 'role:super_admin'])
         Route::patch('/admin-tenants/{adminTenant}/toggle', [AdminTenantController::class, 'toggleStatus'])->name('admin-tenants.toggle');
 
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+
+        Route::get('/themes', [ThemeController::class, 'index'])->name('themes.index');
+        Route::post('/themes', [ThemeController::class, 'store'])->name('themes.store');
+        Route::put('/themes/{theme}', [ThemeController::class, 'update'])->name('themes.update');
+        Route::delete('/themes/{theme}', [ThemeController::class, 'destroy'])->name('themes.destroy');
+        Route::patch('/themes/{theme}/default', [ThemeController::class, 'setDefault'])->name('themes.set-default');
     });
 
 Route::middleware(['auth', 'tenant.active', 'tenant.scope', 'role:admin_tenant'])
@@ -65,6 +71,8 @@ Route::middleware(['auth', 'tenant.active', 'tenant.scope', 'role:admin_tenant']
 
         Route::post('students/{student}/reset-credentials', [StudentController::class, 'resetCredentials'])
             ->name('students.reset-credentials');
+
+        Route::patch('theme', [TenantThemeController::class, 'update'])->name('theme.update');
 
         Route::get('transactions/export', [ReportController::class, 'transactionsCsv'])
             ->name('transactions.export');

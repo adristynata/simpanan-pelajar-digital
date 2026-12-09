@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\ProfileController;
+use App\Http\Controllers\Api\V1\ThemeController;
 use App\Http\Controllers\Api\V1\TransactionController;
 use Illuminate\Support\Facades\Route;
 
@@ -14,5 +15,6 @@ Route::prefix('v1')->group(function () {
             Route::post('auth/logout', [AuthController::class, 'logout']);
             Route::get('me', [ProfileController::class, 'me']);
             Route::get('transactions', [TransactionController::class, 'index']);
+            Route::get('theme', [ThemeController::class, 'show']);
         });
 });

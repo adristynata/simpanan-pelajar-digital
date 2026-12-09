@@ -6,6 +6,7 @@ use App\Enums\TransactionType;
 use App\Http\Controllers\Controller;
 use App\Models\SavingsAccount;
 use App\Models\Student;
+use App\Models\Theme;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -39,6 +40,9 @@ class DashboardController extends Controller
             'totalDeposits' => $totalDeposits,
             'totalWithdrawals' => $totalWithdrawals,
             'recentTransactions' => $recentTransactions,
+            'themes' => Theme::query()->where('is_active', true)->orderBy('name')->get(),
+            'currentTheme' => $request->user()?->tenant?->activeTheme(),
+            'eventDate' => $request->user()?->tenant?->event_date,
         ]);
     }
 }

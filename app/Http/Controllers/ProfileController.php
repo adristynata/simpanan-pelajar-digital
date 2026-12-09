@@ -48,6 +48,10 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
+        // Super admin tidak boleh menghapus akunnya sendiri lewat profil —
+        // bisa mengunci seluruh platform (tidak ada admin yang tersisa).
+        abort_if($user->isSuperAdmin(), 403, 'Akun super admin tidak bisa dihapus melalui halaman profil.');
+
         Auth::logout();
 
         $user->delete();

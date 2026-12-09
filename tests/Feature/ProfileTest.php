@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Tenant;
 use App\Models\User;
 
 test('profile page is displayed', function () {
@@ -51,7 +52,7 @@ test('email verification status is unchanged when the email address is unchanged
 });
 
 test('user can delete their account', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->adminTenant(Tenant::factory()->create())->create();
 
     $response = $this
         ->actingAs($user)
@@ -68,7 +69,7 @@ test('user can delete their account', function () {
 });
 
 test('correct password must be provided to delete account', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->adminTenant(Tenant::factory()->create())->create();
 
     $response = $this
         ->actingAs($user)
