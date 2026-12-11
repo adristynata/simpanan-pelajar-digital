@@ -12,7 +12,6 @@ use App\Models\User;
 use App\Services\TransactionService;
 use App\Support\TenantContext;
 use Illuminate\Support\Str;
-use RuntimeException;
 
 beforeEach(function () {
     TenantContext::clear();

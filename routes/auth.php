@@ -9,10 +9,25 @@ use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
-    Route::get('login', [AuthenticatedSessionController::class, 'create'])
-        ->name('login');
+    Route::get('login', function () {
+        return view('auth.login');
+    })->name('login');
 
     Route::post('login', [AuthenticatedSessionController::class, 'store']);
+
+    Route::get('login/admin-bank', function () {
+        return view('auth.login-admin-bank');
+    })->name('login.admin-bank');
+
+    Route::post('login/admin-bank', [AuthenticatedSessionController::class, 'store'])
+        ->name('login.admin-bank.store');
+
+    Route::get('login/super-admin', function () {
+        return view('auth.login-super-admin');
+    })->name('login.super-admin');
+
+    Route::post('login/super-admin', [AuthenticatedSessionController::class, 'store'])
+        ->name('login.super-admin.store');
 });
 
 Route::middleware('auth')->group(function () {
