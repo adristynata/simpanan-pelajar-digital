@@ -35,6 +35,11 @@
       </button>
     </div>
 
+    <div v-if="errorMessage" class="px-4 py-3 rounded-lg bg-rose-50 dark:bg-rose-900/40 border border-rose-200 dark:border-rose-800 text-sm text-rose-700 dark:text-rose-300">
+      {{ errorMessage }}
+      <button type="button" @click="errorMessage = ''" class="ml-2 font-bold">&times;</button>
+    </div>
+
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-slate-200 dark:border-gray-700 overflow-hidden">
       <div class="overflow-x-auto">
         <table class="min-w-full divide-y divide-slate-200 dark:divide-gray-700 text-sm">
@@ -78,8 +83,12 @@
                   :aria-checked="tenant.is_active ? 'true' : 'false'"
                   :aria-label="tenant.is_active ? 'Nonaktifkan ' + tenant.name : 'Aktifkan ' + tenant.name"
                   @click="toggleStatus(tenant)"
-                  :class="tenant.is_active ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-gray-600'"
-                  class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
+                  :disabled="togglingId === tenant.id"
+                  :class="[
+                    tenant.is_active ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-gray-600',
+                    togglingId === tenant.id ? 'opacity-50 cursor-wait' : ''
+                  ]"
+                  class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-wait"
                 >
                   <span
                     :class="tenant.is_active ? 'translate-x-6' : 'translate-x-1'"
@@ -175,10 +184,13 @@ const props = defineProps({
 });
 
 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+const tenants = ref(props.tenants.map((t) => ({ ...t, is_active: Boolean(t.is_active) })));
 const filterSearch = ref(props.filters.search ?? '');
 const filterLevel = ref(props.filters.level ?? '');
 const showModal = ref(false);
 const editingTenant = ref(null);
+const togglingId = ref(null);
+const errorMessage = ref('');
 
 const form = reactive({
   name: '',
@@ -201,8 +213,10 @@ function adminTenantsUrl(id) {
 }
 
 async function toggleStatus(tenant) {
-  const previous = tenant.is_active;
-  tenant.is_active = !tenant.is_active;
+  if (togglingId.value) return;
+
+  togglingId.value = tenant.id;
+  errorMessage.value = '';
 
   try {
     const response = await fetch(toggleUrl(tenant.id), {
@@ -214,12 +228,17 @@ async function toggleStatus(tenant) {
       },
     });
 
-    if (! response.ok) {
-      throw new Error('Toggle failed');
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload.message ?? 'Gagal mengubah status sekolah.');
     }
-  } catch {
-    tenant.is_active = previous;
-    alert('Gagal mengubah status. Silakan coba lagi.');
+
+    const payload = await response.json().catch(() => ({}));
+    tenant.is_active = typeof payload.is_active === 'boolean' ? payload.is_active : !tenant.is_active;
+  } catch (error) {
+    errorMessage.value = error.message || 'Gagal mengubah status. Silakan coba lagi.';
+  } finally {
+    togglingId.value = null;
   }
 }
 

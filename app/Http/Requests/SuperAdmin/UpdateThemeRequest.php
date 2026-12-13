@@ -21,7 +21,7 @@ class UpdateThemeRequest extends FormRequest
             'slug' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('themes', 'slug')->ignore($theme?->id)],
             'description' => ['nullable', 'string', 'max:500'],
             'image' => ['nullable', 'image', 'mimes:jpeg,png,webp', 'max:2048'],
-            'config' => ['nullable', 'json'],
+            'config' => ['nullable', 'string'],
             'is_active' => ['sometimes', 'boolean'],
             'is_default' => ['sometimes', 'boolean'],
         ];
@@ -33,7 +33,6 @@ class UpdateThemeRequest extends FormRequest
             'slug.unique' => 'Kode tema ini sudah dipakai.',
             'image.image' => 'File harus berupa gambar (JPG/PNG/WebP).',
             'image.max' => 'Ukuran gambar maksimal 2 MB.',
-            'config.json' => 'Config harus berupa JSON yang valid.',
         ];
     }
 }

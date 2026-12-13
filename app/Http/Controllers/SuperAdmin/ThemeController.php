@@ -35,7 +35,7 @@ class ThemeController extends Controller
         $data['image_path'] = $request->hasFile('image')
             ? $request->file('image')->store('themes', 'public')
             : null;
-        $data['config'] = isset($data['config']) ? json_decode($data['config'], true) : null;
+        $data['config'] = !empty($data['config']) ? json_decode($data['config'], true) : null;
         $data['is_active'] = $request->boolean('is_active', true);
         $data['is_default'] = $request->boolean('is_default');
 
@@ -60,7 +60,7 @@ class ThemeController extends Controller
             ->with('status', "Tema {$theme->name} berhasil dibuat.");
     }
 
-    public function update(UpdateThemeRequest $request, Theme $theme): RedirectResponse
+    public function update(UpdateThemeRequest $request, Theme $theme): JsonResponse|RedirectResponse
     {
         $this->authorize('update', $theme);
 
@@ -70,7 +70,7 @@ class ThemeController extends Controller
         if ($request->hasFile('image')) {
             $data['image_path'] = $request->file('image')->store('themes', 'public');
         }
-        $data['config'] = isset($data['config']) ? json_decode($data['config'], true) : null;
+        $data['config'] = !empty($data['config']) ? json_decode($data['config'], true) : null;
         $data['is_active'] = $request->boolean('is_active');
         $data['is_default'] = $request->boolean('is_default');
 
@@ -90,6 +90,10 @@ class ThemeController extends Controller
                 newValues: $theme->only(['name', 'slug', 'is_active', 'is_default']),
             );
         });
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => "Tema {$theme->name} diperbarui.", 'theme' => $theme->fresh()]);
+        }
 
         return redirect()
             ->route('super-admin.themes.index')

@@ -19,6 +19,11 @@
       </button>
     </div>
 
+    <div v-if="errorMessage" class="px-4 py-3 rounded-lg bg-rose-50 dark:bg-rose-900/40 border border-rose-200 dark:border-rose-800 text-sm text-rose-700 dark:text-rose-300">
+      {{ errorMessage }}
+      <button @click="errorMessage = ''" class="ml-2 font-bold">&times;</button>
+    </div>
+
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-slate-200 dark:border-gray-700 overflow-hidden">
       <div class="overflow-x-auto">
         <table class="min-w-full divide-y divide-slate-200 dark:divide-gray-700 text-sm">
@@ -70,8 +75,12 @@
                   :aria-checked="theme.is_active ? 'true' : 'false'"
                   :aria-label="theme.is_active ? 'Nonaktifkan ' + theme.name : 'Aktifkan ' + theme.name"
                   @click="toggleStatus(theme)"
-                  :class="theme.is_active ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-gray-600'"
-                  class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
+                  :disabled="togglingId === theme.id"
+                  :class="[
+                    theme.is_active ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-gray-600',
+                    togglingId === theme.id ? 'opacity-50 cursor-wait' : ''
+                  ]"
+                  class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-wait"
                 >
                   <span
                     :class="theme.is_active ? 'translate-x-6' : 'translate-x-1'"
@@ -198,6 +207,8 @@ const editingTheme = ref(null);
 const submitting = ref(false);
 const errors = ref({});
 const errorMessage = ref('');
+const togglingId = ref(null);
+const themes = ref(props.themes.map((t) => ({ ...t })));
 
 const form = reactive({
   name: '',
@@ -211,8 +222,8 @@ const form = reactive({
 
 const filteredThemes = computed(() => {
   const q = search.value.trim().toLowerCase();
-  if (!q) return props.themes;
-  return props.themes.filter((t) => t.name.toLowerCase().includes(q) || t.slug.toLowerCase().includes(q));
+  if (!q) return themes.value;
+  return themes.value.filter((t) => t.name.toLowerCase().includes(q) || t.slug.toLowerCase().includes(q));
 });
 
 const storeUrl = computed(() => props.routes.store);
@@ -269,8 +280,11 @@ async function submit() {
 }
 
 async function toggleStatus(theme) {
-  const previous = theme.is_active;
-  theme.is_active = !theme.is_active;
+  if (togglingId.value) return; // Prevent double-clicks
+
+  console.log('Toggle clicked for theme:', theme.name, 'current is_active:', theme.is_active);
+  togglingId.value = theme.id;
+  errorMessage.value = '';
 
   const data = new FormData();
   data.append('_method', 'PUT');
@@ -278,8 +292,10 @@ async function toggleStatus(theme) {
   data.append('slug', theme.slug);
   data.append('description', theme.description ?? '');
   data.append('config', theme.config ? JSON.stringify(theme.config) : '');
-  data.append('is_active', theme.is_active ? '1' : '0');
+  data.append('is_active', !theme.is_active ? '1' : '0');
   data.append('is_default', theme.is_default ? '1' : '0');
+
+  console.log('Sending toggle request with is_active:', !theme.is_active ? '1' : '0');
 
   try {
     const response = await fetch(updateUrl(theme.id), {
@@ -292,10 +308,22 @@ async function toggleStatus(theme) {
       body: data,
     });
 
-    if (!response.ok) throw new Error('Toggle failed');
-  } catch {
-    theme.is_active = previous;
-    alert('Gagal mengubah status. Silakan coba lagi.');
+    console.log('Toggle response status:', response.status, 'ok:', response.ok);
+
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      console.error('Toggle failed:', payload);
+      throw new Error(payload.message ?? 'Toggle failed');
+    }
+
+    // Only update UI after successful API call
+    theme.is_active = !theme.is_active;
+    console.log('Toggle successful, new is_active:', theme.is_active);
+  } catch (error) {
+    console.error('Toggle error:', error);
+    errorMessage.value = error.message || 'Gagal mengubah status. Silakan coba lagi.';
+  } finally {
+    togglingId.value = null;
   }
 }
 
@@ -312,7 +340,7 @@ async function setDefault(theme) {
 
     if (!response.ok) throw new Error('Set default failed');
 
-    props.themes.forEach((t) => (t.is_default = t.id === theme.id));
+    themes.value.forEach((t) => (t.is_default = t.id === theme.id));
     theme.is_active = true;
   } catch {
     alert('Gagal menjadikan tema default. Silakan coba lagi.');

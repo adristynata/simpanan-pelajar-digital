@@ -10,6 +10,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
+/**
+ * @property Carbon|null $event_date
+ */
 class Tenant extends Model
 {
     use HasFactory;
@@ -56,11 +59,19 @@ class Tenant extends Model
 
     public function themeStartsAt(): ?Carbon
     {
-        return $this->event_date?->copy()->subDays(7)->startOfDay();
+        if (! $this->event_date) {
+            return null;
+        }
+
+        return Carbon::parse($this->event_date)->subDays(7)->startOfDay();
     }
 
     public function themeEndsAt(): ?Carbon
     {
-        return $this->event_date?->copy()->endOfDay();
+        if (! $this->event_date) {
+            return null;
+        }
+
+        return Carbon::parse($this->event_date)->endOfDay();
     }
 }
