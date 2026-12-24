@@ -1,4 +1,6 @@
 *.log
+~$*
+.qoder-office-docx-locks/
 .DS_Store
 .env
 .env.backup
