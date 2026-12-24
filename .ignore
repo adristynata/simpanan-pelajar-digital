@@ -1,0 +1,102 @@
+# Ripgrep/fd search ignore for this Laravel 13 + Vite 8 + Tailwind 4 project.
+# Unlike .gitignore, this file only affects search tools (git still tracks lock
+# files and media assets normally). Source code, Blade views and docs stay searchable.
+
+# Version control
+.git/
+
+# Dependencies (PHP / Composer & JS / npm)
+node_modules/
+vendor/
+.pnpm-store/
+
+# Build output & JS framework caches (Vite, Next, Nuxt, etc.)
+dist/
+build/
+/public/build/
+/public/hot
+/public/storage/
+/public/fonts-manifest.dev.json
+.next/
+.nuxt/
+.output/
+.vite/
+.turbo/
+.svelte-kit/
+.cache/
+coverage/
+
+# Laravel runtime, compiled views & tool caches
+/storage/
+/bootstrap/cache/*.php
+.phpunit.cache/
+.phpunit.result.cache
+_ide_helper.php
+.phpactor.json
+auth.json
+Homestead.json
+Homestead.yaml
+*.pem
+*.key
+
+# Dependency lock files (large, generated)
+composer.lock
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+bun.lock
+bun.lockb
+
+# Logs & local environment secrets
+*.log
+.env
+.env.*
+!.env.example
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Binary media, fonts, archives & local databases
+# (.svg is intentionally left searchable because it is text/XML)
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.avif
+*.ico
+*.bmp
+*.tiff
+*.mp4
+*.webm
+*.mp3
+*.wav
+*.woff
+*.woff2
+*.ttf
+*.eot
+*.otf
+*.pdf
+*.zip
+*.gz
+*.sqlite
+*.sqlite3
+*.db
+
+# Editor / OS metadata
+.idea/
+.vscode/
+.cursor/
+.claude/
+.codex/
+.nova/
+.zed/
+.DS_Store
+Thumbs.db
+~$*
+*.swp

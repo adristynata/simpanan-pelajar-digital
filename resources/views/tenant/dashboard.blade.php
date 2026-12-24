@@ -2,19 +2,24 @@
     <div class="py-8">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
             {{-- Greeting Header --}}
-            <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-                <div>
-                    <h1 class="text-2xl font-bold text-slate-900 dark:text-white">
-                        Selamat {{ now()->format('H') < 12 ? 'pagi' : (now()->format('H') < 15 ? 'siang' : (now()->format('H') < 18 ? 'sore' : 'malam')) }}, {{ explode(' ', Auth::user()->name)[0] }}
-                    </h1>
-                    <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">{{ Auth::user()->tenant?->name ?? 'Bank Anda' }} — Ringkasan aktivitas hari ini</p>
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/80 dark:border-slate-700 p-5 sm:p-6 shadow-sm">
+                <div class="flex items-center gap-4">
+                    <div class="h-14 w-14 rounded-2xl bg-emerald-50 dark:bg-slate-700/80 p-2 ring-1 ring-emerald-100 dark:ring-slate-600 shrink-0 flex items-center justify-center">
+                        <img src="{{ asset('images/simpel-logo.png') }}" alt="Maskot SimPel" class="h-full w-full object-contain" />
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                            Selamat {{ now()->format('H') < 12 ? 'pagi' : (now()->format('H') < 15 ? 'siang' : (now()->format('H') < 18 ? 'sore' : 'malam')) }}, {{ explode(' ', Auth::user()->name)[0] }}
+                        </h1>
+                        <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{{ Auth::user()->tenant?->name ?? 'Bank Anda' }} &mdash; Ringkasan aktivitas hari ini</p>
+                    </div>
                 </div>
-                <div class="flex items-center gap-2">
-                    <a href="{{ route('tenant.students.index') }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 transition">
+                <div class="flex items-center gap-2.5 shrink-0">
+                    <a href="{{ route('tenant.students.index') }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition shadow-sm">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
                         Tambah Siswa
                     </a>
-                    <a href="{{ route('tenant.transactions.index') }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+                    <a href="{{ route('tenant.transactions.index') }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 transition">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z"/></svg>
                         Transaksi
                     </a>

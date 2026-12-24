@@ -10,6 +10,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
@@ -27,6 +28,7 @@ class LoginRequest extends FormRequest
         return [
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
+            'login_role' => ['nullable', 'string', Rule::in([Role::AdminTenant->value, Role::SuperAdmin->value])],
         ];
     }
 
@@ -66,6 +68,23 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        $expectedRole = $this->resolveExpectedRole();
+        if ($expectedRole !== null && $user->role !== $expectedRole) {
+            Auth::logout();
+            RateLimiter::hit($this->throttleKey(), 60);
+            app(AuditService::class)->log('auth.login.role_mismatch', metadata: [
+                'email' => $this->string('email')->toString(),
+                'expected_role' => $expectedRole->value,
+                'actual_role' => $user->role?->value,
+            ]);
+
+            $targetLabel = $user->role === Role::SuperAdmin ? 'Super Admin' : 'Admin Bank';
+
+            throw ValidationException::withMessages([
+                'email' => "Akun ini terdaftar sebagai {$targetLabel}. Silakan pilih peran {$targetLabel} di bawah.",
+            ]);
+        }
+
         if (! $user->isSuperAdmin() && ($user->tenant_id === null || ! $user->tenant?->is_active)) {
             Auth::logout();
             RateLimiter::hit($this->throttleKey(), 60);
@@ -76,6 +95,21 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
+    }
+
+    private function resolveExpectedRole(): ?Role
+    {
+        if ($this->routeIs('login.admin-bank.store')) {
+            return Role::AdminTenant;
+        }
+
+        if ($this->routeIs('login.super-admin.store')) {
+            return Role::SuperAdmin;
+        }
+
+        $roleInput = $this->input('login_role');
+
+        return is_string($roleInput) && $roleInput !== '' ? Role::tryFrom($roleInput) : null;
     }
 
     /**

@@ -3,9 +3,11 @@
         <div class="flex justify-between h-16">
             <div class="flex">
                 <div class="shrink-0 flex items-center">
-                    <a href="{{ route('dashboard') }}" class="flex items-center gap-2 font-bold text-emerald-700 dark:text-emerald-400 text-lg">
-                        <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white text-sm">SS</span>
-                        <span>SimPel</span>
+                    <a href="{{ route('dashboard') }}" class="group flex items-center gap-2.5">
+                        <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 dark:bg-slate-700/80 p-1 ring-1 ring-indigo-100 dark:ring-slate-600 group-hover:scale-105 transition">
+                            <img src="{{ asset('images/simpel-logo.png') }}" alt="Logo SimPel" class="h-full w-full object-contain" />
+                        </span>
+                        <span class="font-extrabold tracking-tight text-slate-900 dark:text-white text-lg">SimPel</span>
                     </a>
                 </div>
 
