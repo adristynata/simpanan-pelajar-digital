@@ -9,6 +9,7 @@ use App\Http\Controllers\SuperAdmin\TenantController;
 use App\Http\Controllers\SuperAdmin\ThemeController;
 use App\Http\Controllers\Tenant\DashboardController as TenantDashboardController;
 use App\Http\Controllers\Tenant\ReportController;
+use App\Http\Controllers\Tenant\SchoolClassController;
 use App\Http\Controllers\Tenant\StudentController;
 use App\Http\Controllers\Tenant\TenantThemeController;
 use App\Http\Controllers\Tenant\TransactionController;
@@ -66,6 +67,15 @@ Route::middleware(['auth', 'tenant.active', 'tenant.scope', 'role:admin_tenant',
     ->prefix('tenant')
     ->name('tenant.')
     ->group(function () {
+        Route::resource('classes', SchoolClassController::class)
+            ->except(['show'])
+            ->parameters(['classes' => 'class']);
+
+        Route::get('students/import', [StudentController::class, 'importForm'])
+            ->name('students.import-form');
+        Route::post('students/import', [StudentController::class, 'import'])
+            ->name('students.import');
+
         Route::resource('students', StudentController::class)
             ->except(['show', 'destroy']);
 

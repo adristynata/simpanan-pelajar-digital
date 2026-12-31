@@ -32,6 +32,9 @@
                         <x-nav-link :href="route('tenant.students.index')" :active="request()->routeIs('tenant.students.*')">
                             Siswa
                         </x-nav-link>
+                        <x-nav-link :href="route('tenant.classes.index')" :active="request()->routeIs('tenant.classes.*')">
+                            Kelas
+                        </x-nav-link>
                         <x-nav-link :href="route('tenant.transactions.index')" :active="request()->routeIs('tenant.transactions.*')">
                             Transaksi
                         </x-nav-link>
@@ -112,6 +115,7 @@
             @endif
             @if(Auth::user()->isAdminTenant())
                 <x-responsive-nav-link :href="route('tenant.students.index')" :active="request()->routeIs('tenant.students.*')">Siswa</x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('tenant.classes.index')" :active="request()->routeIs('tenant.classes.*')">Kelas</x-responsive-nav-link>
                 <x-responsive-nav-link :href="route('tenant.transactions.index')" :active="request()->routeIs('tenant.transactions.*')">Transaksi</x-responsive-nav-link>
             @endif
         </div>

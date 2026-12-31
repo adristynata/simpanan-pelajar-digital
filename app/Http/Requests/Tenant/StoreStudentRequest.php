@@ -17,8 +17,14 @@ class StoreStudentRequest extends FormRequest
         $tenantId = $this->user()->tenant_id;
 
         return [
-            'class_name' => ['required', 'string', 'max:80'],
-            'academic_year' => ['required', 'string', 'max:20'],
+            'school_class_id' => [
+                'nullable',
+                'required_without:class_name',
+                'integer',
+                Rule::exists('school_classes', 'id')->where('tenant_id', $tenantId),
+            ],
+            'class_name' => ['nullable', 'required_without:school_class_id', 'string', 'max:80'],
+            'academic_year' => ['nullable', 'required_without:school_class_id', 'string', 'max:20'],
             'nis' => [
                 'required',
                 'string',
@@ -41,6 +47,8 @@ class StoreStudentRequest extends FormRequest
             'nis.unique' => 'NIS ini sudah terdaftar di sekolah ini.',
             'nis.regex' => 'NIS hanya boleh berisi huruf dan angka.',
             'nisn.digits' => 'NISN harus 10 digit angka.',
+            'school_class_id.exists' => 'Kelas tidak ditemukan di sekolah ini.',
+            'school_class_id.required_without' => 'Pilih kelas untuk siswa.',
         ];
     }
 }

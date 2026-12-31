@@ -16,21 +16,23 @@
                                       :value="$student->nis" disabled />
                     </div>
 
-                    <div class="grid gap-5 sm:grid-cols-2">
-                        <div>
-                            <x-input-label for="class_name" value="Kelas" />
-                            <x-text-input id="class_name" name="class_name" type="text" class="mt-1 block w-full"
-                                          :value="old('class_name', $student->schoolClass?->name)" placeholder="Contoh: X PPLG 2" required />
-                            <x-input-error :messages="$errors->get('class_name')" class="mt-2" />
-                        </div>
-                        <div>
-                            <x-input-label for="academic_year" value="Tahun Ajaran" />
-                            <x-text-input id="academic_year" name="academic_year" type="text" class="mt-1 block w-full"
-                                          :value="old('academic_year', $student->schoolClass?->academic_year)" placeholder="2026/2027" required />
-                            <x-input-error :messages="$errors->get('academic_year')" class="mt-2" />
-                        </div>
+                    <div>
+                        <x-input-label for="school_class_id" value="Kelas" />
+                        <select id="school_class_id" name="school_class_id" required
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm">
+                            <option value="">-- Pilih Kelas --</option>
+                            @foreach ($classes as $class)
+                                <option value="{{ $class->id }}" @selected((string) old('school_class_id', $student->school_class_id) === (string) $class->id)>
+                                    {{ $class->name }} ({{ $class->academic_year }})
+                                </option>
+                            @endforeach
+                        </select>
+                        <x-input-error :messages="$errors->get('school_class_id')" class="mt-2" />
+                        <p class="mt-1 text-sm text-gray-500">
+                            Kelas belum ada?
+                            <a href="{{ route('tenant.classes.create') }}" class="text-emerald-700 hover:underline">Tambah kelas dulu</a>.
+                        </p>
                     </div>
-                    <p class="text-sm text-gray-500">Kelas akan otomatis dibuat jika belum ada.</p>
 
                     <div>
                         <x-input-label for="full_name" value="Nama Lengkap" />

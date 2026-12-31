@@ -2,10 +2,16 @@
     <x-slot name="header">
         <div class="flex items-center justify-between">
             <h2 class="text-xl font-semibold text-gray-800">Data Siswa</h2>
-            <a href="{{ route('tenant.students.create') }}"
-               class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
-                + Tambah Siswa
-            </a>
+            <div class="flex items-center gap-2">
+                <a href="{{ route('tenant.students.import-form') }}"
+                   class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                    Impor CSV
+                </a>
+                <a href="{{ route('tenant.students.create') }}"
+                   class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+                    + Tambah Siswa
+                </a>
+            </div>
         </div>
     </x-slot>
 
@@ -15,6 +21,35 @@
             @if (session('status'))
                 <div class="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
                     {{ session('status') }}
+                </div>
+            @endif
+
+            @if (session('imported_credentials'))
+                @php($imported = session('imported_credentials'))
+                <div class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-4 text-sm text-amber-900">
+                    <p class="font-semibold">
+                        Kredensial login siswa hasil impor ({{ count($imported) }} siswa, hanya tampil sekali, catat sekarang)
+                    </p>
+                    <div class="mt-2 overflow-x-auto">
+                        <table class="min-w-full text-xs">
+                            <thead>
+                                <tr class="text-left">
+                                    <th class="py-1 pr-4">Nama</th>
+                                    <th class="py-1 pr-4">NIS (username)</th>
+                                    <th class="py-1">Password</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($imported as $cred)
+                                    <tr>
+                                        <td class="py-0.5 pr-4">{{ $cred['name'] }}</td>
+                                        <td class="py-0.5 pr-4 font-mono">{{ $cred['nis'] }}</td>
+                                        <td class="py-0.5 font-mono">{{ $cred['password'] }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             @endif
 

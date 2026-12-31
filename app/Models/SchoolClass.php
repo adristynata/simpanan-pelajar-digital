@@ -13,6 +13,7 @@ class SchoolClass extends Model
 
     protected $fillable = [
         'name',
+        'grade_level',
         'academic_year',
     ];
 
