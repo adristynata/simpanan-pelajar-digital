@@ -35,8 +35,9 @@ class StudentImportService
         $normalized = [];
         $seenNis = [];
 
-        foreach ($rows as $index => $row) {
-            $line = $index + 2; // baris 1 adalah header
+        foreach ($rows as $row) {
+            $line = $row['_line'];
+            $row = $row['data'];
 
             $nis = trim((string) ($row['nis'] ?? ''));
             $fullName = trim((string) ($row['full_name'] ?? ''));
@@ -150,7 +151,7 @@ class StudentImportService
     }
 
     /**
-     * @return array{0: array<int, string>, 1: array<int, array<string, string|null>>}
+     * @return array{0: array<int, string>, 1: array<int, array{_line: int, data: array<string, string|null>}>}
      */
     private function parse(UploadedFile $file): array
     {
@@ -209,7 +210,7 @@ class StudentImportService
                 }
             }
 
-            $rows[] = $row;
+            $rows[] = ['_line' => $line, 'data' => $row];
         }
 
         fclose($handle);

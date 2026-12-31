@@ -33,11 +33,6 @@ class SchoolClassController extends Controller
 
         return view('tenant.classes.index', [
             'classes' => $classes,
-            'academicYears' => SchoolClass::query()
-                ->select('academic_year')
-                ->distinct()
-                ->orderByDesc('academic_year')
-                ->pluck('academic_year'),
         ]);
     }
 

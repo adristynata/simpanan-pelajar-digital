@@ -30,15 +30,15 @@
                 <button type="submit" class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white">Cari</button>
             </form>
 
-            <div class="overflow-hidden rounded-xl bg-white shadow-sm">
+            <div class="overflow-x-auto rounded-xl bg-white shadow-sm">
                 <table class="min-w-full divide-y divide-gray-200 text-sm">
                     <thead class="bg-gray-50 text-left text-xs font-semibold uppercase text-gray-500">
                         <tr>
-                            <th class="px-6 py-3">Nama Kelas</th>
-                            <th class="px-6 py-3">Tingkat</th>
-                            <th class="px-6 py-3">Tahun Ajaran</th>
-                            <th class="px-6 py-3">Jumlah Siswa</th>
-                            <th class="px-6 py-3 text-right">Aksi</th>
+                            <th class="px-6 py-3 whitespace-nowrap">Nama Kelas</th>
+                            <th class="px-6 py-3 whitespace-nowrap">Tingkat</th>
+                            <th class="px-6 py-3 whitespace-nowrap">Tahun Ajaran</th>
+                            <th class="px-6 py-3 whitespace-nowrap">Jumlah Siswa</th>
+                            <th class="px-6 py-3 text-right whitespace-nowrap">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
@@ -48,8 +48,8 @@
                                 <td class="px-6 py-4 text-gray-600">{{ $class->grade_level ?: '-' }}</td>
                                 <td class="px-6 py-4 text-gray-600">{{ $class->academic_year }}</td>
                                 <td class="px-6 py-4 text-gray-600">{{ $class->students_count }}</td>
-                                <td class="px-6 py-4">
-                                    <div class="flex justify-end items-center gap-3">
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="flex justify-end items-center gap-3 whitespace-nowrap">
                                         <a href="{{ route('tenant.students.index', ['school_class_id' => $class->id]) }}"
                                            class="text-slate-600 hover:underline">Lihat Siswa</a>
                                         <a href="{{ route('tenant.classes.edit', $class) }}"
