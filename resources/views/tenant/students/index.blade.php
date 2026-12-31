@@ -5,7 +5,7 @@
             <div class="flex items-center gap-2">
                 <a href="{{ route('tenant.students.import-form') }}"
                    class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-                    Impor CSV
+                    Impor Excel
                 </a>
                 <a href="{{ route('tenant.students.create') }}"
                    class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">

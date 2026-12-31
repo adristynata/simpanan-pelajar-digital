@@ -14,15 +14,15 @@ class ImportStudentsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'file' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
+            'file' => ['required', 'file', 'mimes:xlsx,xls', 'max:2048'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'file.required' => 'Pilih file CSV terlebih dahulu.',
-            'file.mimes' => 'File harus berformat CSV.',
+            'file.required' => 'Pilih file Excel terlebih dahulu.',
+            'file.mimes' => 'File harus berformat Excel (.xlsx atau .xls).',
             'file.max' => 'Ukuran file maksimal 2 MB.',
         ];
     }

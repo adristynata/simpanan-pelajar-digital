@@ -7,10 +7,13 @@ use App\Models\Student;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class StudentImportService
 {
-    /** Kolom wajib di header CSV. */
+    /** Kolom wajib di header Excel. */
     private const REQUIRED_HEADERS = ['nis', 'full_name', 'class_name'];
 
     /** Kolom opsional yang dikenali. */
@@ -22,8 +25,8 @@ class StudentImportService
     ) {}
 
     /**
-     * Impor massal siswa dari CSV. Semua baris divalidasi lebih dulu; bila ada satu saja
-     * yang gagal, tidak ada siswa yang dibuat (rollback atomik).
+     * Impor massal siswa dari file Excel (.xlsx/.xls). Semua baris divalidasi lebih dulu;
+     * bila ada satu saja yang gagal, tidak ada siswa yang dibuat (rollback atomik).
      *
      * @return array{imported: int, credentials: array<int, array{name: string, nis: string, password: string}>}
      */
@@ -101,7 +104,7 @@ class StudentImportService
         }
 
         if ($normalized === [] && $errors === []) {
-            $errors['file'] = 'File CSV tidak berisi baris data.';
+            $errors['file'] = 'File Excel tidak berisi baris data.';
         }
 
         if ($errors !== []) {
@@ -140,7 +143,7 @@ class StudentImportService
                 null,
                 newValues: ['count' => count($credentials)],
                 tenantId: (int) auth()->user()->tenant_id,
-                metadata: ['source' => 'csv'],
+                metadata: ['source' => 'excel'],
             );
 
             return [
@@ -151,53 +154,109 @@ class StudentImportService
     }
 
     /**
+     * Template Excel siap isi dengan header dan dua baris contoh.
+     */
+    public function template(): string
+    {
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Siswa');
+
+        $headers = array_merge(self::REQUIRED_HEADERS, self::OPTIONAL_HEADERS);
+        $rows = [
+            $headers,
+            ['2026001', 'Ani Lestari', 'X PPLG 1', '2026/2027', '0091234567', '081234567890', 'Budi', '081298765432', 'Jl. Mawar 1'],
+            ['2026002', 'Budi Santoso', 'X PPLG 1', '2026/2027', '', '', '', '', ''],
+        ];
+
+        foreach ($rows as $rowIndex => $row) {
+            foreach ($row as $columnIndex => $value) {
+                $coordinate = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($columnIndex + 1).($rowIndex + 1);
+                // Simpan sebagai teks eksplisit agar nol di depan NIS/NISN tidak hilang.
+                $sheet->setCellValueExplicit(
+                    $coordinate,
+                    $value,
+                    \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING,
+                );
+            }
+        }
+
+        foreach (range('A', 'I') as $column) {
+            $sheet->getColumnDimension($column)->setWidth(18);
+        }
+        $sheet->getStyle('A2:A1000')->getNumberFormat()->setFormatCode('@');
+        $sheet->getStyle('E2:E1000')->getNumberFormat()->setFormatCode('@');
+
+        $base = tempnam(sys_get_temp_dir(), 'template');
+        $path = $base.'.xlsx';
+        (new Xlsx($spreadsheet))->save($path);
+        $spreadsheet->disconnectWorksheets();
+        @unlink($base);
+
+        return $path;
+    }
+
+    /**
      * @return array{0: array<int, string>, 1: array<int, array{_line: int, data: array<string, string|null>}>}
      */
     private function parse(UploadedFile $file): array
     {
-        $handle = fopen($file->getRealPath(), 'r');
-
-        if ($handle === false) {
-            throw ValidationException::withMessages(['file' => 'File CSV tidak bisa dibaca.']);
+        try {
+            $reader = IOFactory::createReaderForFile($file->getRealPath());
+            $reader->setReadDataOnly(true);
+            $spreadsheet = $reader->load($file->getRealPath());
+        } catch (\Throwable) {
+            throw ValidationException::withMessages(['file' => 'File Excel tidak bisa dibaca. Pastikan formatnya .xlsx atau .xls.']);
         }
 
-        $headerRow = fgetcsv($handle);
+        $rawRows = $spreadsheet->getActiveSheet()->toArray(null, true, false, false);
+        $spreadsheet->disconnectWorksheets();
 
-        if ($headerRow === false || $headerRow === [null]) {
-            fclose($handle);
+        $headerRow = null;
 
-            throw ValidationException::withMessages(['file' => 'File CSV kosong atau tidak memiliki header.']);
+        foreach ($rawRows as $index => $data) {
+            if ($this->rowIsBlank($data)) {
+                continue;
+            }
+
+            $headerRow = ['_index' => $index, 'data' => $data];
+
+            break;
+        }
+
+        if ($headerRow === null) {
+            throw ValidationException::withMessages(['file' => 'File Excel kosong atau tidak memiliki header.']);
         }
 
         $headers = array_map(
-            fn ($h) => strtolower(trim((string) preg_replace('/^\xEF\xBB\xBF/', '', (string) $h))),
-            $headerRow,
+            fn ($h) => strtolower(trim((string) $h)),
+            array_map(fn ($v) => $this->cellToString($v), $headerRow['data']),
         );
+
+        // Buang sel header kosong di ujung kanan (sel kosong yang ikut terbaca dari sheet).
+        while ($headers !== [] && end($headers) === '') {
+            array_pop($headers);
+        }
 
         $missing = array_diff(self::REQUIRED_HEADERS, $headers);
 
         if ($missing !== []) {
-            fclose($handle);
-
             throw ValidationException::withMessages([
-                'file' => 'Header CSV tidak lengkap. Kolom wajib: '.implode(', ', self::REQUIRED_HEADERS).'.',
+                'file' => 'Header Excel tidak lengkap. Kolom wajib: '.implode(', ', self::REQUIRED_HEADERS).'.',
             ]);
         }
 
         $allowed = array_merge(self::REQUIRED_HEADERS, self::OPTIONAL_HEADERS);
         $rows = [];
-        $line = 1;
 
-        while (($data = fgetcsv($handle)) !== false) {
-            $line++;
-
-            if ($data === [null] || count(array_filter($data, fn ($v) => trim((string) $v) !== '')) === 0) {
-                continue; // lewati baris kosong
+        foreach ($rawRows as $index => $data) {
+            if ($index <= $headerRow['_index'] || $this->rowIsBlank($data)) {
+                continue;
             }
 
-            if (count($data) !== count($headers)) {
-                fclose($handle);
+            $line = $index + 1;
 
+            if (count($data) !== count($headers)) {
                 throw ValidationException::withMessages([
                     "baris_{$line}" => "Baris {$line}: jumlah kolom (".count($data).') tidak sama dengan header ('.count($headers).').',
                 ]);
@@ -206,16 +265,42 @@ class StudentImportService
             $row = [];
             foreach ($headers as $i => $header) {
                 if (in_array($header, $allowed, true)) {
-                    $row[$header] = trim((string) ($data[$i] ?? ''));
+                    $row[$header] = trim($this->cellToString($data[$i] ?? null));
                 }
             }
 
             $rows[] = ['_line' => $line, 'data' => $row];
         }
 
-        fclose($handle);
-
         return [$headers, $rows];
+    }
+
+    private function rowIsBlank(array $data): bool
+    {
+        foreach ($data as $value) {
+            if (trim($this->cellToString($value)) !== '') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function cellToString(mixed $value): string
+    {
+        if ($value === null) {
+            return '';
+        }
+
+        if (is_float($value) && floor($value) === $value) {
+            return sprintf('%.0f', $value);
+        }
+
+        if (is_bool($value)) {
+            return $value ? '1' : '0';
+        }
+
+        return (string) $value;
     }
 
     private function nullable(?string $value): ?string

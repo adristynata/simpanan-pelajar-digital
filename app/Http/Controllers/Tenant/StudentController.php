@@ -13,6 +13,7 @@ use App\Services\StudentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class StudentController extends Controller
 {
@@ -106,6 +107,19 @@ class StudentController extends Controller
         return view('tenant.students.import');
     }
 
+    public function importTemplate(StudentImportService $imports): BinaryFileResponse
+    {
+        $this->authorize('create', Student::class);
+
+        $path = $imports->template();
+
+        return response()
+            ->download($path, 'template-impor-siswa.xlsx', [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ])
+            ->deleteFileAfterSend(true);
+    }
+
     public function import(ImportStudentsRequest $request): RedirectResponse
     {
         $this->authorize('create', Student::class);
@@ -114,7 +128,7 @@ class StudentController extends Controller
 
         return redirect()
             ->route('tenant.students.index')
-            ->with('status', "{$result['imported']} siswa berhasil diimpor dari CSV.")
+            ->with('status', "{$result['imported']} siswa berhasil diimpor dari Excel.")
             ->with('imported_credentials', $result['credentials']);
     }
 

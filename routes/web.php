@@ -73,6 +73,8 @@ Route::middleware(['auth', 'tenant.active', 'tenant.scope', 'role:admin_tenant',
 
         Route::get('students/import', [StudentController::class, 'importForm'])
             ->name('students.import-form');
+        Route::get('students/import/template', [StudentController::class, 'importTemplate'])
+            ->name('students.import-template');
         Route::post('students/import', [StudentController::class, 'import'])
             ->name('students.import');
 
