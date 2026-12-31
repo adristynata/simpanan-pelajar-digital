@@ -9,6 +9,7 @@ use App\Http\Requests\SuperAdmin\UpdateAdminTenantRequest;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AuditService;
+use App\Services\TokenService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,10 @@ use Illuminate\View\View;
 
 class AdminTenantController extends Controller
 {
-    public function __construct(private readonly AuditService $audit) {}
+    public function __construct(
+        private readonly AuditService $audit,
+        private readonly TokenService $tokens,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -106,6 +110,19 @@ class AdminTenantController extends Controller
 
             $adminTenant->forceFill(['tenant_id' => $data['tenant_id']])->save();
 
+            // Akun nonaktif atau password diganti: sesi lama tidak boleh tetap berlaku.
+            $passwordChanged = ! empty($data['password']);
+            if (! $adminTenant->is_active || $passwordChanged) {
+                $revoked = $this->tokens->revokeAllForUser($adminTenant);
+                $sessions = $this->tokens->revokeSessionsForUser($adminTenant);
+
+                $this->audit->log('admin_tenant.tokens_revoked', $adminTenant, metadata: [
+                    'revoked_tokens' => $revoked,
+                    'revoked_sessions' => $sessions,
+                    'reason' => $adminTenant->is_active ? 'password_changed' : 'admin_deactivated',
+                ], tenantId: $adminTenant->tenant_id);
+            }
+
             $this->audit->log(
                 'admin_tenant.updated',
                 $adminTenant,
@@ -134,6 +151,17 @@ class AdminTenantController extends Controller
         DB::transaction(function () use ($adminTenant) {
             $old = ['is_active' => $adminTenant->is_active];
             $adminTenant->update(['is_active' => ! $adminTenant->is_active]);
+
+            if (! $adminTenant->is_active) {
+                $revoked = $this->tokens->revokeAllForUser($adminTenant);
+                $sessions = $this->tokens->revokeSessionsForUser($adminTenant);
+
+                $this->audit->log('admin_tenant.tokens_revoked', $adminTenant, metadata: [
+                    'revoked_tokens' => $revoked,
+                    'revoked_sessions' => $sessions,
+                    'reason' => 'admin_deactivated',
+                ], tenantId: $adminTenant->tenant_id);
+            }
 
             $this->audit->log(
                 $adminTenant->is_active ? 'admin_tenant.activated' : 'admin_tenant.deactivated',

@@ -21,7 +21,7 @@ class StoreTransactionRequest extends FormRequest
                 'integer',
                 Rule::exists('students', 'id')->where('tenant_id', $this->user()->tenant_id),
             ],
-            'type' => ['required', Rule::enum(TransactionType::class)],
+            'type' => ['required', Rule::in(['deposit', 'withdrawal'])],
             'amount' => ['required', 'numeric', 'gt:0', 'max:1000000000', 'decimal:0,2'],
             'idempotency_key' => ['required', 'uuid'],
             'notes' => ['nullable', 'string', 'max:255'],

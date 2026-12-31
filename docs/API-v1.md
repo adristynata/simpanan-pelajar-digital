@@ -49,11 +49,14 @@ Body (JSON):
 ```json
 {
   "username": "1234567890",
-  "password": "rahasia123"
+  "password": "rahasia123",
+  "school_code": "SMAN1"
 }
 ```
 
-`username` adalah **NIS siswa**. NIS boleh sama antar bank/sekolah, jadi pencocokan dilakukan dengan NIS + password sekaligus.
+`username` adalah **NIS siswa**. NIS boleh sama antar bank/sekolah.
+
+`school_code` (opsional, disarankan) adalah kode sekolah/bank dari admin. Bila dikirim, login hanya mencocokkan akun di sekolah tersebut sehingga lebih cepat dan tidak ambigu saat ada NIS yang sama. Huruf besar/kecil tidak berpengaruh (`sman1` = `SMAN1`). Klien lama yang belum mengirim `school_code` tetap jalan: sistem mencocokkan NIS + password di semua sekolah.
 
 Response sukses (200):
 
@@ -69,14 +72,18 @@ Response sukses (200):
 
 Simpan `token` untuk dipakai di request berikutnya.
 
+Token berlaku **30 hari** sejak login. Setelah kedaluwarsa, API membalas 401 dan aplikasi harus mengarahkan siswa login ulang. Token juga langsung tidak berlaku bila akun siswa atau sekolah dinonaktifkan admin.
+
 Response error:
 
 | Status | Body | Arti |
 |---|---|---|
-| 401 | `{"message": "NIS atau password salah."}` | NIS/password salah |
+| 401 | `{"message": "NIS atau password salah."}` | NIS/password salah atau `school_code` tidak dikenal |
 | 403 | `{"message": "Akun Anda sedang dinonaktifkan."}` | Akun siswa dinonaktifkan |
 | 403 | `{"message": "Sekolah tidak aktif atau tidak terdaftar."}` | Bank/sekolahnya nonaktif |
-| 429 | `Too Many Requests` | Login gagal > 6x/menit — tunggu sebentar |
+| 429 | `{"message": "Terlalu banyak percobaan login untuk akun ini. ..."}` + header `Retry-After` | Password salah 5x untuk akun yang sama dalam 1 menit — tunggu sesuai `Retry-After` (detik) |
+
+Batas lain: total request login dari satu alamat IP dibatasi 120/menit (cukup longgar untuk lab sekolah). Batas brute-force utama dihitung per akun (NIS + `school_code`), bukan per IP.
 
 ### 2.2 Logout
 
@@ -93,6 +100,43 @@ Response sukses (200):
 ```
 
 Token yang dipakai langsung tidak berlaku lagi. Di aplikasi: hapus token dari penyimpanan lokal.
+
+### 2.3 Ganti Password
+
+```
+POST /auth/change-password
+```
+
+Header: `Authorization: Bearer <token>`
+
+Body (JSON):
+
+```json
+{
+  "current_password": "rahasia123",
+  "password": "PasswordBaru123",
+  "password_confirmation": "PasswordBaru123"
+}
+```
+
+Aturan password baru: minimal 8 karakter, mengandung huruf dan angka, tidak sama dengan password lama.
+
+Response sukses (200):
+
+```json
+{ "message": "Password berhasil diubah." }
+```
+
+Setelah sukses, **semua token lain milik siswa dicabut** (HP lain harus login ulang). Token yang dipakai untuk request ini tetap berlaku. Batas 5 percobaan/menit per siswa.
+
+Response error:
+
+| Status | Body | Arti |
+|---|---|---|
+| 401 | `{"message": "Unauthenticated."}` | Token tidak ada/kedaluwarsa |
+| 422 | `{"message": "Password saat ini salah.", "errors": {"current_password": ["Password saat ini salah."]}}` | `current_password` salah |
+| 422 | `{"message": "...", "errors": {"password": ["..."]}}` | Password baru lemah / konfirmasi tidak cocok |
+| 429 | `{"message": "Terlalu banyak percobaan ganti password. ..."}` | > 5 percobaan/menit |
 
 ---
 
@@ -158,10 +202,23 @@ Response sukses (200):
     {
       "reference_number": "TRX-20261209103000-AB12CD",
       "type": "withdrawal",
+      "is_reversal": false,
+      "reversal_of": null,
       "amount": "25000.25",
       "balance_after": "125000.25",
       "notes": "Jajan mingguan",
       "transacted_at": "2026-12-09T10:30:00.000000Z",
+      "recorded_by": "Ibu Sari Bendahara"
+    },
+    {
+      "reference_number": "REV-20261209110000-KR55QX",
+      "type": "deposit",
+      "is_reversal": true,
+      "reversal_of": "TRX-20261209103000-AB12CD",
+      "amount": "25000.25",
+      "balance_after": "150000.50",
+      "notes": "Salah input nominal",
+      "transacted_at": "2026-12-09T11:00:00.000000Z",
       "recorded_by": "Ibu Sari Bendahara"
     },
     {
@@ -189,6 +246,8 @@ Penjelasan field:
 |---|---|---|
 | `reference_number` | string | Nomor referensi unik transaksi |
 | `type` | string | `deposit` (Setoran) atau `withdrawal` (Penarikan) |
+| `is_reversal` | boolean | `true` jika baris ini adalah entri koreksi (pembatalan) atas transaksi lain |
+| `reversal_of` | string/null | Nomor referensi transaksi asli yang dikoreksi (hanya untuk entri koreksi) |
 | `amount` | string | Nominal transaksi (desimal 2 digit) |
 | `balance_after` | string | Saldo SETELAH transaksi ini. Urutan data sudah terbaru dulu (DESC) |
 | `notes` | string/null | Catatan dari admin bank |
@@ -263,7 +322,7 @@ Penjelasan field:
 | 403 | Role tidak diizinkan / akun nonaktif | Tampilkan pesan dari `message` |
 | 404 | Data tidak ditemukan | Tampilkan pesan dari `message` |
 | 422 | Validasi gagal | Format: `{"message": "...", "errors": {"field": ["..."]}}` |
-| 429 | Terlalu banyak request | Tunggu lalu coba lagi |
+| 429 | Terlalu banyak request | Tunggu sesuai header `Retry-After` lalu coba lagi. Batas: login 120/menit per IP + 5 gagal/menit per akun; endpoint terautentikasi 60/menit per siswa; ganti password 5/menit per siswa |
 | 500 | Error server | Laporkan ke tim backend |
 
 ---
@@ -350,10 +409,11 @@ Data percobaan: akun siswa (NIS + password) dibuat oleh admin bank lewat website
 
 | Method | Endpoint | Auth | Fungsi |
 |---|---|---|---|
-| POST | `/auth/login` | Tidak | Login siswa, dapat token |
+| POST | `/auth/login` | Tidak | Login siswa, dapat token (berlaku 30 hari) |
 | POST | `/auth/logout` | Ya | Logout, cabut token |
+| POST | `/auth/change-password` | Ya | Ganti password sendiri, cabut token lain |
 | GET | `/me` | Ya | Profil, saldo, streak |
 | GET | `/transactions` | Ya | Riwayat transaksi (pagination 15/page) |
 | GET | `/theme` | Ya | Tema aktif bank untuk tampilan event |
 
-Versi dokumen: 1.0 — diperbarui 2026-12-09
+Versi dokumen: 1.1 — diperbarui 2026-12-29

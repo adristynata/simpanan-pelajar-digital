@@ -14,4 +14,9 @@ enum TransactionType: string
             self::Withdrawal => 'Penarikan',
         };
     }
+
+    public function opposite(): self
+    {
+        return $this === self::Deposit ? self::Withdrawal : self::Deposit;
+    }
 }

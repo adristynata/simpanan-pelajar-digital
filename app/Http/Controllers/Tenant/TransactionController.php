@@ -6,6 +6,8 @@ use App\Enums\TransactionType;
 use App\Exceptions\InsufficientBalanceException;
 use App\Exceptions\InvalidTransactionException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Tenant\FilterTransactionRequest;
+use App\Http\Requests\Tenant\ReverseTransactionRequest;
 use App\Http\Requests\Tenant\StoreTransactionRequest;
 use App\Models\Student;
 use App\Models\Transaction;
@@ -18,18 +20,29 @@ class TransactionController extends Controller
 {
     public function __construct(private readonly TransactionService $transactions) {}
 
-    public function index(Request $request): View
+    public function index(FilterTransactionRequest $request): View
     {
         abort_unless($request->user()->isAdminTenant(), 403);
 
+        $filters = $request->validated();
+
         $transactions = Transaction::query()
-            ->with(['student:id,nis,full_name', 'recorder:id,name'])
-            ->when($request->filled('student_id'), fn ($q) => $q->where('student_id', $request->integer('student_id')))
+            ->with([
+                'student:id,nis,full_name',
+                'recorder:id,name',
+                'reversedBy:id,reference_number,transacted_at',
+            ])
+            ->filtered($filters)
             ->latest('transacted_at')
+            ->latest('id')
             ->paginate(20)
             ->withQueryString();
 
-        return view('tenant.transactions.index', ['transactions' => $transactions]);
+        return view('tenant.transactions.index', [
+            'transactions' => $transactions,
+            'filters' => $filters,
+            'students' => Student::query()->orderBy('full_name')->get(['id', 'nis', 'full_name']),
+        ]);
     }
 
     public function create(Request $request): View
@@ -70,5 +83,29 @@ class TransactionController extends Controller
         return redirect()
             ->route('tenant.transactions.index')
             ->with('status', "Transaksi {$transaction->reference_number} berhasil dicatat.");
+    }
+
+    public function reverse(ReverseTransactionRequest $request, Transaction $transaction): RedirectResponse
+    {
+        $this->authorize('reverse', $transaction);
+
+        $data = $request->validated();
+
+        try {
+            $reversal = $this->transactions->reverse(
+                original: $transaction,
+                actor: $request->user(),
+                notes: $data['notes'],
+                idempotencyKey: $data['idempotency_key'],
+            );
+        } catch (InsufficientBalanceException|InvalidTransactionException $e) {
+            return back()
+                ->withInput()
+                ->withErrors(['notes' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('tenant.transactions.index')
+            ->with('status', "Transaksi {$transaction->reference_number} dibatalkan dengan koreksi {$reversal->reference_number}.");
     }
 }

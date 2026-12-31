@@ -23,6 +23,8 @@ class DashboardController extends Controller
             ->where('type', TransactionType::Deposit->value)
             ->sum('amount');
 
+        // Koreksi atas setoran tercatat sebagai penarikan (dan sebaliknya), jadi total bersih
+        // cukup dihitung dari seluruh entri bertanda, tanpa mengurangi dua kali.
         $totalWithdrawals = (float) Transaction::query()
             ->where('type', TransactionType::Withdrawal->value)
             ->sum('amount');

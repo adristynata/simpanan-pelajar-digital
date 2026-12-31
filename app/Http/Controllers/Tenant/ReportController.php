@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Tenant;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Tenant\FilterTransactionRequest;
 use App\Models\Transaction;
 use App\Services\AuditService;
 use Illuminate\Http\Request;
@@ -12,21 +13,17 @@ class ReportController extends Controller
 {
     public function __construct(private readonly AuditService $audit) {}
 
-    public function transactionsCsv(Request $request): StreamedResponse
+    public function transactionsCsv(FilterTransactionRequest $request): StreamedResponse
     {
         $user = $request->user();
         abort_unless($user->isAdminTenant() && $user->tenant_id, 403);
 
-        $filters = $request->validate([
-            'from' => ['nullable', 'date'],
-            'to' => ['nullable', 'date', 'after_or_equal:from'],
-        ]);
+        $filters = $request->validated();
 
         $query = Transaction::query()
             ->where('tenant_id', $user->tenant_id)
-            ->with(['student:id,nis,full_name', 'recorder:id,name'])
-            ->when($filters['from'] ?? null, fn ($q, $d) => $q->where('transacted_at', '>=', $d.' 00:00:00'))
-            ->when($filters['to'] ?? null, fn ($q, $d) => $q->where('transacted_at', '<=', $d.' 23:59:59'))
+            ->with(['student:id,nis,full_name', 'recorder:id,name', 'reversalOf:id,reference_number'])
+            ->filtered($filters)
             ->orderBy('transacted_at')
             ->orderBy('id');
 
@@ -37,6 +34,8 @@ class ReportController extends Controller
                 'report' => 'transactions_csv',
                 'from' => $filters['from'] ?? null,
                 'to' => $filters['to'] ?? null,
+                'type' => $filters['type'] ?? null,
+                'student_id' => $filters['student_id'] ?? null,
             ],
             tenantId: (int) $user->tenant_id,
         );
@@ -46,7 +45,7 @@ class ReportController extends Controller
         return response()->streamDownload(function () use ($query) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // BOM agar Excel membaca UTF-8
-            fputcsv($out, ['Waktu', 'Referensi', 'NIS', 'Nama Siswa', 'Jenis', 'Nominal', 'Saldo Sebelum', 'Saldo Sesudah', 'Catatan', 'Dicatat Oleh']);
+            fputcsv($out, ['Waktu', 'Referensi', 'NIS', 'Nama Siswa', 'Jenis', 'Nominal', 'Saldo Sebelum', 'Saldo Sesudah', 'Catatan', 'Dicatat Oleh', 'Koreksi Dari']);
 
             $query->chunk(500, function ($rows) use ($out) {
                 foreach ($rows as $trx) {
@@ -55,12 +54,13 @@ class ReportController extends Controller
                         $trx->reference_number,
                         $this->safe($trx->student?->nis),
                         $this->safe($trx->student?->full_name),
-                        $trx->type->value === 'deposit' ? 'Setoran' : 'Penarikan',
+                        $trx->isReversal() ? 'Koreksi' : $trx->type->label(),
                         $trx->amount,
                         $trx->balance_before,
                         $trx->balance_after,
                         $this->safe($trx->notes),
                         $this->safe($trx->recorder?->name),
+                        $trx->reversalOf?->reference_number,
                     ]);
                 }
             });

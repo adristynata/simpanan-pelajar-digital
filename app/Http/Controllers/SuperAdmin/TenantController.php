@@ -8,6 +8,7 @@ use App\Http\Requests\SuperAdmin\StoreTenantRequest;
 use App\Http\Requests\SuperAdmin\UpdateTenantRequest;
 use App\Models\Tenant;
 use App\Services\AuditService;
+use App\Services\TokenService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,10 @@ use Illuminate\View\View;
 
 class TenantController extends Controller
 {
-    public function __construct(private readonly AuditService $audit) {}
+    public function __construct(
+        private readonly AuditService $audit,
+        private readonly TokenService $tokens,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -71,6 +75,10 @@ class TenantController extends Controller
 
         $tenant->update($data);
 
+        if (! $tenant->is_active) {
+            $this->revokeTenantAccess($tenant);
+        }
+
         $this->audit->log('tenant.updated', $tenant, oldValues: $old, newValues: $tenant->fresh()->toArray(), tenantId: $tenant->id);
 
         return redirect()
@@ -84,6 +92,10 @@ class TenantController extends Controller
 
         $old = ['is_active' => $tenant->is_active];
         $tenant->update(['is_active' => ! $tenant->is_active]);
+
+        if (! $tenant->is_active) {
+            $this->revokeTenantAccess($tenant);
+        }
 
         $this->audit->log(
             $tenant->is_active ? 'tenant.activated' : 'tenant.deactivated',
@@ -103,5 +115,21 @@ class TenantController extends Controller
         return redirect()
             ->route('super-admin.tenants.index')
             ->with('status', "Status sekolah {$tenant->name} diubah menjadi ".($tenant->is_active ? 'Aktif' : 'Nonaktif').'.');
+    }
+
+    /**
+     * Saat tenant dinonaktifkan, seluruh token API dan sesi web milik
+     * siswa/admin tenant tersebut dicabut agar akses tidak tersisa.
+     */
+    private function revokeTenantAccess(Tenant $tenant): void
+    {
+        $tokens = $this->tokens->revokeForTenant($tenant->id);
+        $sessions = $this->tokens->revokeSessionsForTenant($tenant->id);
+
+        $this->audit->log('tenant.tokens_revoked', $tenant, metadata: [
+            'revoked_tokens' => $tokens,
+            'revoked_sessions' => $sessions,
+            'reason' => 'tenant_deactivated',
+        ], tenantId: $tenant->id);
     }
 }

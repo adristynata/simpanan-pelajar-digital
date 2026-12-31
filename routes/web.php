@@ -29,15 +29,15 @@ Route::get('/dashboard', function (Request $request) {
     }
 
     return view('dashboard');
-})->middleware(['auth', 'tenant.active', 'tenant.scope'])->name('dashboard');
+})->middleware(['auth', 'tenant.active', 'tenant.scope', 'throttle:web-user'])->name('dashboard');
 
-Route::middleware(['auth', 'tenant.active', 'tenant.scope'])->group(function () {
+Route::middleware(['auth', 'tenant.active', 'tenant.scope', 'throttle:web-user'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-Route::middleware(['auth', 'tenant.active', 'tenant.scope', 'role:super_admin'])
+Route::middleware(['auth', 'tenant.active', 'tenant.scope', 'role:super_admin', 'throttle:web-user'])
     ->prefix('super-admin')
     ->name('super-admin.')
     ->group(function () {
@@ -62,7 +62,7 @@ Route::middleware(['auth', 'tenant.active', 'tenant.scope', 'role:super_admin'])
         Route::patch('/themes/{theme}/default', [ThemeController::class, 'setDefault'])->name('themes.set-default');
     });
 
-Route::middleware(['auth', 'tenant.active', 'tenant.scope', 'role:admin_tenant'])
+Route::middleware(['auth', 'tenant.active', 'tenant.scope', 'role:admin_tenant', 'throttle:web-user'])
     ->prefix('tenant')
     ->name('tenant.')
     ->group(function () {
@@ -79,6 +79,9 @@ Route::middleware(['auth', 'tenant.active', 'tenant.scope', 'role:admin_tenant']
 
         Route::resource('transactions', TransactionController::class)
             ->only(['index', 'create', 'store']);
+
+        Route::post('transactions/{transaction}/reverse', [TransactionController::class, 'reverse'])
+            ->name('transactions.reverse');
     });
 
 require __DIR__.'/auth.php';

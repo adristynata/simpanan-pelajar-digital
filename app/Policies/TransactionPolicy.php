@@ -25,4 +25,11 @@ class TransactionPolicy
 
         return $user->isStudent() && (int) $user->id === (int) $transaction->student?->user_id;
     }
+
+    public function reverse(User $user, Transaction $transaction): bool
+    {
+        return $user->isAdminTenant()
+            && (int) $user->tenant_id === (int) $transaction->tenant_id
+            && $transaction->reversal_of_id === null;
+    }
 }

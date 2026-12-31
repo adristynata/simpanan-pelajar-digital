@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Services\TokenService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -51,6 +52,8 @@ class ProfileController extends Controller
         // Super admin tidak boleh menghapus akunnya sendiri lewat profil —
         // bisa mengunci seluruh platform (tidak ada admin yang tersisa).
         abort_if($user->isSuperAdmin(), 403, 'Akun super admin tidak bisa dihapus melalui halaman profil.');
+
+        app(TokenService::class)->revokeAllForUser($user);
 
         Auth::logout();
 

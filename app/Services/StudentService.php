@@ -11,7 +11,10 @@ use Illuminate\Support\Str;
 
 class StudentService
 {
-    public function __construct(private readonly AuditService $audit) {}
+    public function __construct(
+        private readonly AuditService $audit,
+        private readonly TokenService $tokens,
+    ) {}
 
     /**
      * Buat siswa + akun login + rekening tabungan dalam satu transaksi.
@@ -71,6 +74,18 @@ class StudentService
                     'name' => $student->full_name,
                     'is_active' => $student->is_active,
                 ])->save();
+
+                // Akun nonaktif tidak boleh punya sesi APK yang masih hidup.
+                if (! $student->is_active) {
+                    $revoked = $this->tokens->revokeAllForUser($student->user);
+
+                    $this->audit->log(
+                        'student.tokens_revoked',
+                        $student,
+                        metadata: ['revoked_tokens' => $revoked, 'reason' => 'student_deactivated'],
+                        tenantId: $student->tenant_id,
+                    );
+                }
             }
 
             $this->audit->log(
